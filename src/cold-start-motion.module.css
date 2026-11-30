@@ -1,15 +1,23 @@
 .motion {
   position: absolute;
-  top: 48px;
-  inset-inline: 0;
+  inset: 0;
   width: 100%;
-  height: clamp(480px, calc(100vh - 48px), 1050px);
-  object-fit: cover;
-  object-position: center 60%;
-  mix-blend-mode: screen;
-  opacity: 0;
+  height: 100%;
   pointer-events: none;
-  transition: opacity 140ms ease-out;
 }
-.motion[data-playing] { opacity: .7; }
-@media (prefers-reduced-motion: reduce) { .motion { display: none; } }
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) and (prefers-reduced-transparency: no-preference) {
+  :global([data-view]:not([data-ambient-custom]):has(> [data-ambient-pending])) > :global(:is(header, #main-content, footer)) { opacity: .07; }
+}
+:global([data-view][data-ambient-entering]) > :global(:is(header, #main-content, footer)) {
+  animation: ambient-arrive 1440ms both;
+}
+@keyframes ambient-arrive {
+  0%, 24% { opacity: .07; }
+  45% { opacity: .28; }
+  65% { opacity: .61; }
+  100% { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce), (forced-colors: active), (prefers-reduced-transparency: reduce) {
+  .motion { display: none; }
+  :global([data-view][data-ambient-entering]) > :global(:is(header, #main-content, footer)) { animation: none; }
+}

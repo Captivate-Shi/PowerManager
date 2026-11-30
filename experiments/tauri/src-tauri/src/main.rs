@@ -29,6 +29,7 @@ static TRAY_BENCH: AtomicBool = AtomicBool::new(false);
 const TRAY_KEEP_WARM: Duration = Duration::from_secs(8);
 
 static TRAY_GESTURE: AtomicU64 = AtomicU64::new(0);
+static MAIN_INTRO_CONSUMED: AtomicBool = AtomicBool::new(false);
 static MAIN_READY: AtomicBool = AtomicBool::new(false);
 static MAIN_NAVIGATE: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
 static TRAY_READY: AtomicBool = AtomicBool::new(false);
@@ -272,7 +273,11 @@ fn build_surface_for(app: &AppHandle, label: &'static str, anchor: Option<tray_p
 
     if label == "main" { MAIN_READY.store(false, Ordering::Release); }
     let (w, h) = match label { "main" => (1240.0, 820.0), "tray" => (420.0, 565.0), _ => (460.0, 146.0) };
-    let query = toast_ticket.map(|ticket| format!("&ticket={ticket}")).unwrap_or_default();
+    let query = if label == "main" && !MAIN_INTRO_CONSUMED.load(Ordering::Acquire) {
+        "&intro=pending".to_owned()
+    } else {
+        toast_ticket.map(|ticket| format!("&ticket={ticket}")).unwrap_or_default()
+    };
     let mut builder = WebviewWindowBuilder::new(app, label, WebviewUrl::App(format!("index.html?surface={label}{query}").into()))
         .title("余电").inner_size(w, h).visible(false)
         .on_navigation(|url| ((matches!(url.scheme(),"http"|"https")&&url.host_str()==Some("tauri.localhost"))||(url.scheme()=="tauri"&&url.host_str()==Some("localhost"))) && url.path()=="/index.html");
@@ -396,6 +401,12 @@ async fn desktop(window: tauri::WebviewWindow, method: String, data: Value) -> R
             let p = window.outer_position().map_err(|e| e.to_string())?;
             let size = window.outer_size().map_err(|e| e.to_string())?;
             return Ok(json!({"x":p.x,"y":p.y,"w":size.width,"h":size.height,"max":window.is_maximized().map_err(|e| e.to_string())?}));
+        }
+        ("main","claim-main-intro",_) => {
+            if !window.is_visible().unwrap_or(false) || window.is_minimized().unwrap_or(false) {
+                return Ok(Value::Null);
+            }
+            return Ok(json!(!MAIN_INTRO_CONSUMED.swap(true, Ordering::AcqRel)));
         }
         ("main","main-present",_) => {
             let _ = app.run_on_main_thread(move || {

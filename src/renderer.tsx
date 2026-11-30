@@ -4,7 +4,9 @@ import type { MainView, Snapshot, Toast } from './model';
 import { api, Brand } from './ui';
 import { QuickPanel, ToastPanel } from './surfaces';
 import './theme.css';
-import { applyMainPalette, readPalette } from './theme';
+import './wallpaper.css';
+import { readWallpaper, wallpaperKey } from './wallpaper';
+import { applyAppearance, paletteKey, readPalette } from './theme';
 import startup from './startup.module.css';
 
 const surface = new URLSearchParams(location.search).get('surface') ?? 'main';
@@ -12,7 +14,18 @@ document.body.dataset.surface = surface;
 const loadDashboard = () => import('./dashboard').then(module => ({ default: module.Dashboard }));
 const dashboardModule = surface === 'main' ? loadDashboard() : undefined;
 const Dashboard = lazy(() => dashboardModule ?? loadDashboard());
-if (surface === 'main') applyMainPalette(readPalette());
+// Desktop surfaces use separate WebViews of the same origin. Seed before
+// rendering, and pick up shared preference changes without reopening a window.
+const syncPalette = () => applyAppearance(readPalette(), readWallpaper(), surface);
+syncPalette();
+window.addEventListener('storage', event => {
+  if (event.key === paletteKey || event.key === wallpaperKey || event.key === null) syncPalette();
+});
+window.addEventListener('pageshow', syncPalette);
+window.addEventListener('focus', syncPalette);
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) syncPalette();
+});
 
 function MainFirstFrame() {
   useEffect(() => {

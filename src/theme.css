@@ -1,5 +1,15 @@
 /* UI palettes, independent of device artwork and chart series. */
 :root {
+  --ui-scheme: dark;
+  --stage-focus: #52607b3b;
+  --stage-opacity: .76;
+  --appearance-glow: #3c475c59;
+  --reflection-opacity: .36;
+  --surface-sheen: #ffffff17;
+  --art-shadow: #03060c80;
+  --series-1: #c5e4f6;
+  --series-2: #cbbbf1;
+  --series-3: #a2c9ba;
   --window: #15181e;
   --panel: #1b2029;
   --raised: #222833;
@@ -13,10 +23,24 @@
   --selected-surface: color-mix(in srgb, var(--blue) 18%, var(--raised));
   --selection-border: color-mix(in srgb, var(--blue) 47%, var(--line));
   --hover-surface: color-mix(in srgb, var(--blue) 8%, var(--raised));
-  --palette-header: #10131aed;
+  --palette-header: #10131a;
   --palette-light: #262d3a77;
   --ui-shadow: color-mix(in srgb, var(--window) 38%, #000 62%);
   --backdrop: color-mix(in srgb, var(--ui-shadow) 77%, transparent);
+  /* Material roles shared by app, tray, popovers and settings. */
+  --ui-control: var(--panel);
+  --ui-action-surface: color-mix(in srgb, var(--blue) 7%, transparent);
+  --ui-action-hover: color-mix(in srgb, var(--blue) 15%, transparent);
+  --ui-switch-track: color-mix(in srgb, var(--panel) 36%, transparent);
+  --ui-switch-thumb: color-mix(in srgb, var(--blue) 16%, transparent);
+  --ui-subtle: var(--panel);
+  --ui-frost: var(--panel);
+  --ui-chart-frost: color-mix(in srgb, var(--panel) 46%, transparent);
+  --ui-floating: var(--raised);
+  --ui-primary: color-mix(in srgb, var(--blue) 26%, var(--raised));
+  --ui-primary-ink: var(--ink);
+  --ui-primary-border: var(--selection-border);
+  --ui-lens: color-mix(in srgb, var(--selected-surface) 82%, transparent);
   --track-dormant: color-mix(in srgb, var(--line) 72%, var(--quiet));
   --track-tick: color-mix(in srgb, var(--quiet) 78%, var(--panel));
   --track-thumb: var(--ink);
@@ -38,19 +62,69 @@
   --ink: #edf0f6; --muted: #a6afbe; --quiet: #858d9a; --blue: #a9bcd5;
 }
 :root[data-main-theme="ice"] {
-  --window: #0b1119; --panel: #131e2b; --raised: #1c2a3b;
+  --window: #101c2a; --panel: #131e2b; --raised: #1c2a3b;
   --line: #2d3c4e; --line-strong: #435a73;
   --ink: #e6eef8; --muted: #a9b9cd; --quiet: #8598ad; --blue: #aecdf4;
-  --palette-header: #111a26; --palette-light: #708cb022;
+  --palette-header: #142538;
+  --appearance-glow: #537da47a; --palette-light: #708cb033;
+  --stage-focus: #447da54d; --stage-opacity: .84;
+  --reflection-opacity: .31;
 }
 :root[data-main-theme="warm"] {
-  --window: #141210; --panel: #1d1915; --raised: #2b251f;
+  --window: #211912; --panel: #1d1915; --raised: #2b251f;
   --line: #453b32; --line-strong: #645548;
   --ink: #f5ece2; --muted: #c5b6a5; --quiet: #9d8e7e; --blue: #ddc3a9;
-  --palette-header: #1b1714; --palette-light: #b9947324;
+  --palette-header: #2a2017;
+  --appearance-glow: #a87c5371; --palette-light: #b9947334;
+  --stage-focus: #96775c53; --stage-opacity: .77;
+  --reflection-opacity: .29;
+}
+
+:root[data-main-theme="light"] {
+  --ui-scheme: light;
+  --appearance-glow: #fff9;
+  --window: #e9eef2; --panel: #f5f8fa; --raised: #ffffff;
+  --line: #c7d1da; --line-strong: #8194a5;
+  --ink: #192736; --muted: #415466; --quiet: #526577; --blue: #335e7f;
+  --palette-header: #f1f5f8; --palette-light: #92b2cb66;
+  --stage-focus: #bfd2e292; --stage-opacity: .83;
+  --reflection-opacity: .17; --surface-sheen: #ffffffac; --art-shadow: #263b4e44;
+  --ui-chart-frost: color-mix(in srgb, #cfdeeb 44%, transparent);
+  --ui-primary: color-mix(in srgb, var(--blue) 13%, var(--raised));
+  --ui-shadow: #384d6552; --backdrop: #1e354958;
+  --battery-critical-text: #a52b2b; --battery-critical-fill: #bd3c3c;
+  --battery-critical-subtle: #bd3c3c16;
+  --battery-low-text: #80500d; --battery-low-fill: #9f6419;
+  --battery-charged-text: #20664b; --battery-charged-fill: #26835e;
+  --series-1: #2b587c; --series-2: #6d4592; --series-3: #226a57;
 }
 
 /* Desktop chrome is not a document; only editorial/input content opts back in. */
 body { user-select: none; }
 :is(input, textarea, [contenteditable="true"], [data-selectable]) { user-select: text; }
 img { -webkit-user-drag: none; }
+
+/* List selection lights only the leading edge, never fills the row. */
+:is([data-list-selection-item], [role="menuitemcheckbox"]) { position: relative; }
+[data-list-selection-item][aria-current]::before,
+[data-list-selection-item][data-state="checked"]::before,
+[role="menuitemcheckbox"][aria-checked="true"]::before,
+[data-list-selection-mark] {
+  content: "";
+  position: absolute;
+  inset-inline-start: 4px;
+  top: 50%;
+  translate: 0 -50%;
+  width: 2px;
+  height: min(48%, 23px);
+  border-radius: 3px;
+  pointer-events: none;
+  background: var(--blue);
+  box-shadow: 0 0 3px color-mix(in srgb, var(--blue) 72%, transparent), 0 0 9px color-mix(in srgb, var(--blue) 40%, transparent);
+}
+@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+  :is([data-list-selection-item], [role="menuitemcheckbox"])::before, [data-list-selection-mark] { box-shadow: none; }
+}
+@media (forced-colors: active) {
+  :is([data-list-selection-item], [role="menuitemcheckbox"])::before, [data-list-selection-mark] { background: Highlight; forced-color-adjust: none; }
+}

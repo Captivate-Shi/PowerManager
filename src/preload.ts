@@ -5,6 +5,7 @@ const api: DesktopApi = {
   snapshot: () => ipcRenderer.invoke('snapshot'),
   toast: () => ipcRenderer.invoke('toast'),
   mainView: () => ipcRenderer.invoke('main-view'),
+  claimMainIntro: () => ipcRenderer.invoke('claim-main-intro'),
   rememberMainView: view => ipcRenderer.invoke('remember-main-view', view),
   command: command => ipcRenderer.invoke('command', command),
   onSnapshot(callback) {

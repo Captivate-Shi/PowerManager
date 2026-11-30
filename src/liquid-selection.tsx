@@ -42,11 +42,11 @@ function displacement(w: number, h: number, radius: number) {
   return url;
 }
 
-export function LiquidSelection({ kind = 'row' }: { kind?: 'tab' | 'row' }) {
+export function LiquidSelection({ kind = 'tab' }: { kind?: 'tab' | 'segment-track' | 'segment-thumb' }) {
   const id = 'selection-lens-' + useId().replace(/[^a-zA-Z0-9_-]/g, '');
   const layer = useRef<HTMLSpanElement>(null);
   const [map, setMap] = useState<MapImage>();
-  const refractionScale = kind === 'tab' ? 17 : 22;
+  const refractionScale = kind === 'tab' ? 17 : kind === 'segment-thumb' ? 9 : 6;
   useLayoutEffect(() => {
     const el = layer.current;
     if (!el || !CSS.supports('backdrop-filter', 'url(#test)')) return;
@@ -56,7 +56,7 @@ export function LiquidSelection({ kind = 'row' }: { kind?: 'tab' | 'row' }) {
       const w = el.offsetWidth, h = el.offsetHeight;
       if (!w || !h) return;
       setMap(previous => previous?.w === w && previous.h === h ? previous :
-        { w, h, url: displacement(w, h, kind === 'tab' ? 9 : 11) });
+        { w, h, url: displacement(w, h, kind === 'segment-thumb' ? 7 : 9) });
     };
     const observer = new ResizeObserver(measure);
     observer.observe(el);

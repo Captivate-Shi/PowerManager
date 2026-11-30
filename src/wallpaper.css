@@ -1,0 +1,160 @@
+/* Background-only effects. The controls and semantic colors stay outside this layer. */
+[data-wall-layer] {
+  --wall-edge-strength: .64;
+  --wall-top-scale: .90;
+  --wall-bottom-scale: 1.2;
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  background-color: var(--wall-ground);
+  isolation: isolate;
+  pointer-events: none;
+}
+[data-wall-layer]::before, [data-wall-layer]::after { content: ""; position: absolute; inset: 0; }
+[data-wall-layer]::before { background: var(--wall-image) center / cover no-repeat; }
+[data-wall-layer]::after {
+  --edge-opacity: calc(var(--wall-edge-strength) * var(--edge-alpha) * 88%);
+  --edge-color: color-mix(in srgb, var(--wall-scrim) var(--edge-opacity), transparent);
+  --edge-mid: color-mix(in srgb, var(--edge-color) 70%, transparent);
+  --edge-tail: color-mix(in srgb, var(--edge-color) 22%, transparent);
+  --side-color: color-mix(in srgb, var(--edge-color) 52%, transparent);
+  --side-mid: color-mix(in srgb, var(--side-color) 65%, transparent);
+  --side-tail: color-mix(in srgb, var(--side-color) 21%, transparent);
+  --top-depth: calc(var(--edge-y) * var(--wall-top-scale));
+  --bottom-depth: calc(var(--edge-y) * var(--wall-bottom-scale));
+  background:
+    linear-gradient(to bottom, var(--edge-color), var(--edge-mid) calc(var(--top-depth) * .27), var(--edge-tail) calc(var(--top-depth) * .63), transparent var(--top-depth)),
+    linear-gradient(to top, var(--edge-color), var(--edge-mid) calc(var(--bottom-depth) * .25), var(--edge-tail) calc(var(--bottom-depth) * .62), transparent var(--bottom-depth)),
+    linear-gradient(to right, var(--side-color), var(--side-mid) calc(var(--edge-x) * .27), var(--side-tail) calc(var(--edge-x) * .62), transparent var(--edge-x)),
+    linear-gradient(to left, var(--side-color), var(--side-mid) calc(var(--edge-x) * .27), var(--side-tail) calc(var(--edge-x) * .62), transparent var(--edge-x)),
+    color-mix(in srgb, var(--wall-scrim) var(--wall-veil), transparent);
+}
+:root[data-wall-fit="tile"] [data-wall-layer]::before { background-size: 33% auto; background-repeat: repeat; }
+:root[data-wall-fit="bottom"] [data-wall-layer]::before { background-position: center bottom; background-size: 100% auto; }
+[data-wall-layer="tray"] { --wall-edge-strength: .83; --wall-top-scale: 1.13; --wall-bottom-scale: 1.37; }
+[data-wall-layer="tray"]::before { background-position: center 55%; }
+:root[data-wall-fit="tile"] [data-wall-layer="tray"]::before { background-size: 57% auto; }
+:root[data-wall-fit="bottom"] [data-wall-layer="tray"]::before { background-size: auto 49%; }
+:root[data-wall-fit] [data-view][data-theme]::before { content: none; }
+/* One contrast palette for main, tray and body-mounted menus. The wallpaper's
+   user-selected ground remains separate from the palette used to read over it. */
+:root[data-wall-fit] {
+  --wall-ground: #0c0e14;
+  --wall-scrim: #101926;
+  --wall-chroma: #4f647f;
+  --window: #172231; --panel: #202e40; --raised: #28394d;
+  --palette-header: var(--ui-frost);
+  --ui-chart-frost: color-mix(in srgb, var(--panel) 43%, transparent);
+  --ink: #f5f8fc; --muted: #e0e9f4; --quiet: #c5d3e4; --blue: #bbdaf7;
+  --line: rgb(202 222 246 / .19); --line-strong: rgb(218 236 255 / .42);
+  --track-dormant: #aab8cc7d;
+  --battery-low-text: #ffda9d; --battery-low-fill: #efb86a;
+  --battery-critical-text: #ffb7b0; --battery-critical-fill: #f89490;
+  --battery-charged-text: #b2efd5; --battery-charged-fill: #8bd3b2;
+  --series-1: #b9deff; --series-2: #e0caff; --series-3: #a9e4ca;
+  --wall-copy-shadow: #0b131f;
+  --surface-sheen: rgb(234 246 255 / .13);
+  --ui-control: color-mix(in srgb, var(--panel) 80%, transparent);
+  --ui-action-surface: color-mix(in srgb, var(--panel) 44%, transparent);
+  --ui-action-hover: color-mix(in srgb, var(--panel) 62%, transparent);
+  --ui-switch-track: color-mix(in srgb, var(--panel) 29%, transparent);
+  --ui-subtle: color-mix(in srgb, var(--panel) 52%, transparent);
+  --ui-frost: color-mix(in srgb, var(--panel) 76%, transparent);
+  --ui-floating: var(--raised);
+  --ui-primary: color-mix(in srgb, var(--blue) 34%, var(--raised));
+  --ui-primary-ink: #fff;
+  --ui-primary-border: color-mix(in srgb, var(--blue) 61%, var(--raised));
+  --selected-surface: color-mix(in srgb, var(--blue) 20%, var(--panel));
+  --selection-border: color-mix(in srgb, var(--blue) 61%, var(--panel));
+  --hover-surface: color-mix(in srgb, var(--blue) 15%, var(--panel));
+  --ui-lens: color-mix(in srgb, var(--selected-surface) 79%, transparent);
+  --ui-reading-plane: color-mix(in srgb, var(--panel) 34%, transparent);
+}
+:root[data-wall-fit][data-wall-shade="soft"] { --wall-scrim: #d9e4ef; }
+:root[data-wall-fit][data-main-theme="light"] { --wall-ground: #e9eef2; --wall-chroma: #b6cde0; }
+:root[data-wall-fit][data-wall-foreground="light"] {
+  --ui-scheme: dark;
+  --panel: color-mix(in srgb, #141f2d 83%, var(--wall-chroma));
+}
+:root[data-wall-fit][data-wall-foreground="dark"] {
+  --ui-scheme: light;
+  --window: #e9eff5; --panel: color-mix(in srgb, #f8fafc 83%, var(--wall-chroma)); --raised: #f4f8fc;
+  --ink: #152638; --muted: #293f54; --quiet: #3b5268; --blue: #234f73;
+  --line: rgb(38 56 79 / .20); --line-strong: rgb(40 63 88 / .44);
+  --track-dormant: #41597066;
+  --battery-low-text: #694309; --battery-low-fill: #915913;
+  --battery-critical-text: #932c31; --battery-critical-fill: #a73138;
+  --battery-charged-text: #1b5745; --battery-charged-fill: #216a53;
+  --series-1: #184b72; --series-2: #633c89; --series-3: #205f48;
+  --wall-copy-shadow: #f2f6fa;
+  --surface-sheen: rgb(255 255 255 / .54);
+  --ui-action-surface: color-mix(in srgb, var(--panel) 34%, transparent);
+  --ui-action-hover: color-mix(in srgb, var(--panel) 56%, transparent);
+  --ui-switch-thumb: color-mix(in srgb, var(--blue) 12%, transparent);
+  --ui-primary: color-mix(in srgb, var(--blue) 10%, var(--panel));
+  --ui-primary-ink: #122b43;
+  --ui-primary-border: color-mix(in srgb, var(--blue) 52%, var(--panel));
+  --selected-surface: color-mix(in srgb, var(--blue) 12%, var(--panel));
+  --selection-border: color-mix(in srgb, var(--blue) 52%, var(--panel));
+  --hover-surface: color-mix(in srgb, var(--blue) 7%, var(--panel));
+  --ui-reading-plane: color-mix(in srgb, var(--panel) 64%, transparent);
+  --ui-chart-frost: color-mix(in srgb, #dbe7f2 59%, transparent);
+}
+:root[data-wall-fit][data-wall-local] {
+  --ui-reading-plane: color-mix(in srgb, var(--panel) 74%, transparent);
+  --ui-chart-frost: color-mix(in srgb, var(--panel) 74%, transparent);
+}
+:root[data-wall-fit] [data-view] > header {
+  position: relative;
+  background: color-mix(in srgb, var(--panel) 60%, transparent);
+  backdrop-filter: blur(12px) saturate(1.04);
+}
+:root[data-wall-fit] :is([data-wall-page], [data-wall-footer]) {
+  text-shadow: 0 1px 1px var(--wall-copy-shadow), 0 0 5px var(--wall-copy-shadow);
+}
+:root[data-wall-fit] :is(button, input, svg) { text-shadow: none; }
+:root[data-wall-fit] [data-view="overview"] [data-wall-copy] {
+  align-self: center; grid-template-rows: auto auto auto;
+}
+:root[data-wall-fit] [data-liquid-selection] { text-shadow: none; }
+:root[data-wall-fit] main[aria-label="托盘面板"] {
+  position: relative; isolation: isolate; overflow: hidden;
+  background: var(--wall-ground); color: var(--ink);
+}
+:root[data-wall-fit] main[aria-label="托盘面板"] > :not([data-wall-layer]) { position: relative; }
+:root[data-wall-fit] main[aria-label="托盘面板"] :is(header,[data-wall-tray-intro],footer) { padding-inline: 8px; }
+:root[data-wall-fit] main[aria-label="托盘面板"] [data-wall-tray-list] {
+  display: grid; background: transparent; border-color: var(--line);
+}
+:root[data-wall-fit] main[aria-label="托盘面板"] [data-tray-device] { min-height: 58px; padding-block: 5px; }
+:root[data-wall-fit] :is([data-wall-tray-intro], [data-tray-device]) { text-shadow: 0 1px 3px var(--wall-copy-shadow); }
+@media (prefers-reduced-transparency: reduce) {
+  :root[data-wall-fit] { --ui-frost: var(--panel); --ui-control: var(--panel); --ui-subtle: var(--panel); --ui-reading-plane: var(--panel); }
+  :root[data-wall-fit] [data-view] > header { backdrop-filter: none; background: var(--panel); }
+}
+@media (forced-colors: active) {
+  [data-wall-layer] { display: none; }
+  :root[data-wall-fit] [data-view] > header { backdrop-filter: none; }
+  :root[data-wall-fit] :is([data-wall-page], [data-wall-footer], [data-wall-tray-intro]) { text-shadow: none; }
+}
+:root:not([data-wall-fit]) :is([data-view],main[aria-label="托盘面板"]) > [data-wall-layer] { display: none; }
+
+/* Reveal the new appearance from the selected swatch without a flash between palettes. */
+@property --skin-radius { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@keyframes skin-spread { from { --skin-radius: 0px; opacity: 0; } 13% { opacity: 1; } to { --skin-radius: var(--skin-max); opacity: 1; } }
+:root[data-skin-transition]::view-transition { pointer-events: none; }
+:root[data-skin-transition]::view-transition-group(root) { animation: none; }
+:root[data-skin-transition]::view-transition-image-pair(root) { isolation: auto; }
+:root[data-skin-transition]::view-transition-old(root),
+:root[data-skin-transition]::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+:root[data-skin-transition]::view-transition-new(root) {
+  /* A wide, graded front softens the sweep, including where it crosses labels. */
+  mask-image: radial-gradient(ellipse calc(var(--skin-radius) * 1.12 + 48px) calc(var(--skin-radius) + 48px)
+    at var(--skin-x) var(--skin-y),
+    #000 max(0px, calc(100% - 126px)),
+    rgb(0 0 0 / .88) max(0px, calc(100% - 96px)),
+    rgb(0 0 0 / .48) max(0px, calc(100% - 65px)),
+    rgb(0 0 0 / .13) max(0px, calc(100% - 31px)), transparent 100%);
+  animation: skin-spread 470ms cubic-bezier(.22,.62,.36,1) both;
+}

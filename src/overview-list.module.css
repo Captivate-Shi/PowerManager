@@ -23,14 +23,14 @@
   width: 209%;
   display: grid;
   align-items: center;
-  opacity: .95;
-  filter: brightness(.61) saturate(.65) contrast(1.12);
+  opacity: var(--list-art-rest, .95);
+  filter: var(--list-art-grade, brightness(.61) saturate(.65) contrast(1.12));
 }
 .artLayer > div { width: 100%; height: 100%; min-height: 0; grid-template: minmax(0,1fr) / minmax(0,1fr); }
 .artLayer img { height: 100%; width: 100%; object-fit: contain; }
 .artLayer[data-animated] { animation: list-art-in 240ms ease-out both; }
 .artLayer[data-exiting] { animation: list-art-out 230ms ease-out both; }
-@keyframes list-art-in { from { opacity: var(--list-art-in-opacity,0); transform: translateY(var(--list-art-in-y,8px)); } to { opacity: .95; transform: none; } }
+@keyframes list-art-in { from { opacity: var(--list-art-in-opacity,0); transform: translateY(var(--list-art-in-y,8px)); } to { opacity: var(--list-art-rest, .95); transform: none; } }
 @keyframes list-art-out { 0%, 18% { opacity: var(--list-art-opacity,.95); transform: translateY(var(--list-art-y,0)); } to { opacity: 0; transform: translateY(8px); } }
 @keyframes list-mode-arrive { from { opacity: .12; } }
 .stageResume { animation: list-stage-resume 220ms ease-out both; }
@@ -43,16 +43,10 @@
   border: 1px solid transparent;
   border-radius: 10px;
 }
-.entry:has(> [data-liquid-selection]) { position: relative; }
-.entry:has(> [data-liquid-selection]) > button { position: relative; z-index: 1; }
-/* Selection spans the row, including its separate detail action. Keep the
-   primary keyboard focus on that same perimeter instead of outlining its cell. */
+/* Keep keyboard focus distinct from the steady, narrow selection mark. */
+.entry { position: relative; }
 .entry > .selectRow:focus-visible { outline: none; }
-.entry:has(> .selectRow:focus-visible):not(:has(> [data-liquid-selection])),
-.entry:has(> .selectRow:focus-visible) > [data-liquid-selection] {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: -2px;
-}
+.entry:has(> .selectRow:focus-visible) { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
 .entry > .details:focus-visible { outline-offset: -2px; }
 
 .entry .selectRow, .entry .selectRow[aria-pressed="true"] {
@@ -74,7 +68,7 @@
   border: 0;
   background: transparent;
   border-radius: 7px;
-  color: #a9b6cb;
+  color: var(--muted);
 }
 .status {
   position: absolute;
@@ -84,15 +78,15 @@
   justify-content: flex-end;
   gap: 15px;
   padding-top: 8px;
-  border-top: 1px solid #9baaC52b;
+  border-top: 1px solid var(--line);
   color: var(--muted);
   z-index: 2;
   font-size: 12px;
   white-space: nowrap;
 }
 .connection, .critical { display: inline-flex; align-items: center; gap: 6px; }
-.connection i { width: 5px; height: 5px; border-radius: 50%; background: #8793a6; }
-.status[data-connection-state="connected"] .connection i { background: #a0c4b7; }
+.connection i { width: 5px; height: 5px; border-radius: 50%; background: var(--quiet); }
+.status[data-connection-state="connected"] .connection i { background: var(--battery-charged-fill); }
 .critical { color: var(--red); }
 @media (max-width: 1050px) { .artFrame { opacity: .68; } }
 @media (max-width: 770px) {
@@ -112,6 +106,8 @@
   --overview-art-matte: linear-gradient(90deg, #000 0% 78%, transparent);
 }
 .modeRail { z-index: 2; position: relative; }
+@property --overview-matte-open { syntax: "<number>"; inherits: false; initial-value: 1; }
+@property --overview-matte-width { syntax: "<length-percentage>"; inherits: false; initial-value: 100%; }
 .modeOverlay {
   position: absolute;
   inset: 0 auto 0 calc(50% - 50vw);
@@ -119,7 +115,11 @@
   z-index: 1;
   pointer-events: none;
   overflow: hidden;
-  mask-image: var(--overview-art-matte);
+  /* At the stage endpoint the solid mask is fully opaque. Merely widening
+     the feather mask would still make the featured device translucent. */
+  mask-image: linear-gradient(rgb(0 0 0 / var(--overview-matte-open)), rgb(0 0 0 / var(--overview-matte-open))), var(--overview-art-matte);
+  mask-size: 100% 100%, var(--overview-matte-width) 100%;
+  mask-composite: add;
   mask-repeat: no-repeat;
 }
 .modeOverlay > img { position: absolute; object-fit: fill; max-width: none; transform-origin: top left; }
@@ -137,6 +137,11 @@
   align-self: stretch;
   padding-block: clamp(3px, 5vh, 54px) 30px;
   transform: none;
+}
+@media (min-width: 771px) {
+  .modeDesk[data-mode][data-mode-featured] > .modeRail {
+    margin-block-start: clamp(10px, 2vh, 18px);
+  }
 }
 .modeDesk[data-mode] {
   --mode-row-height: clamp(64px, 8.2vh, 91px);
@@ -162,8 +167,8 @@
   line-height: 1.2;
 }
 .modeDesk[data-mode] .sharedInfo > strong { justify-self: end; }
-.details:hover { color: var(--ink); background: #ffffff10; }
-.details:active { background: #ffffff1b; }
+.details:hover { color: var(--ink); background: var(--hover-surface); }
+.details:active { background: var(--selected-surface); }
 .modeExtra {
   position: absolute;
   inset: calc(50% + 12px) auto auto 0;
@@ -179,7 +184,7 @@
   opacity: 0;
   pointer-events: none;
 }
- .modeExtra svg { width: 11px; height: 11px; flex: none; color: #a2b0c5; }
+ .modeExtra svg { width: 11px; height: 11px; flex: none; color: inherit; }
 .modeExtra > span {
   display: flex;
   align-items: center;
@@ -293,12 +298,14 @@
 .modeDesk[data-overview-rail-motion="list"] .entry[data-list-selected]::after {
   content: "";
   position: absolute;
-  inset: -1px auto -1px 0;
-  width: 16px;
+  inset: 50% auto auto 4px;
+  margin-top: -8px;
+  height: 16px;
+  width: 2px;
   pointer-events: none;
-  border-inline-start: 1px solid #b2cbef69;
-  border-radius: 10px 0 0 10px;
-  background: linear-gradient(90deg,#97aaca29,transparent);
+  border-radius: 2px;
+  background: var(--blue);
+  box-shadow: 0 0 8px var(--blue);
   animation: overview-edge-response 440ms ease both;
 }
 @keyframes overview-edge-response {
@@ -314,3 +321,17 @@
 .artLayer[data-waiting]:not([data-exiting]) { opacity: 0; animation: none; }
 .artLayer[data-waiting][data-exiting] { display: grid; animation: none;
   opacity: var(--list-art-opacity,.95); transform: translateY(var(--list-art-y,0px)); }
+
+/* Pale scenes use a watermark, not the black hero prop from the dark stage. */
+:global(:root:is([data-main-theme="light"]:not([data-wall-fit]), [data-wall-foreground="dark"])) .modeDesk {
+  --list-art-rest: .55;
+  --list-art-grade: brightness(1.07) saturate(.52) contrast(.80);
+  --overview-art-matte: linear-gradient(90deg, #000 17%, #000b 49%, #0004 76%, transparent 100%);
+}
+:global(:root:is([data-main-theme="light"]:not([data-wall-fit]), [data-wall-foreground="dark"])) .listDesk .artFrame {
+  width: min(18vw, 290px);
+}
+:global(:root[data-wall-fit]) .modeDesk > .bottomVeil {
+  /* The user-controlled wallpaper already owns all edge shading. */
+  background: none;
+}

@@ -4,7 +4,7 @@ import type { Device, HistoryRange } from './model';
 import { historyRangeLabels } from './history-plot';
 import s from './panel.module.css';
 
-export const historyColors = ['#c5e4f6', '#cbbbf1', '#a2c9ba'];
+export const historyColors = ['var(--series-1, #c5e4f6)', 'var(--series-2, #cbbbf1)', 'var(--series-3, #a2c9ba)'];
 export type ChartView = 'trend' | 'samples';
 
 export function ChartProgress({ children }: { children: ReactNode }) {

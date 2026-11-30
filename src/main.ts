@@ -33,6 +33,7 @@ const mainIdleMs = 25_000;
 const trayIdleMs = 15_000;
 let mainFrame: { bounds: Rectangle; maximized: boolean } | undefined;
 let mainView: MainView | undefined;
+let mainIntroConsumed = false;
 type InteractiveSurface = 'main' | 'tray';
 let wantedSurface: InteractiveSurface | undefined;
 const mainReady = new WeakSet<BrowserWindow>();
@@ -131,7 +132,7 @@ function makeWindow(surface: Surface, options: BrowserWindowConstructorOptions) 
   window.webContents.on('will-attach-webview', event => event.preventDefault());
   window.on('closed', () => { if (windows[surface] === window) delete windows[surface]; });
   window.webContents.on('did-finish-load', () => applyZoom(surface));
-  void window.loadFile(documentPath, { query: { surface } }).catch(error => {
+  void window.loadFile(documentPath, { query: { surface, ...(surface === 'main' && !mainIntroConsumed ? { intro: 'pending' } : {}) } }).catch(error => {
     if (!window.isDestroyed()) { monitor?.log(String(error)); window.destroy(); }
   });
   return window;
@@ -653,6 +654,14 @@ async function init() {
   }
   ipcMain.handle('snapshot', event => { canAccess(event); return snapshot; });
   ipcMain.handle('initial-route', event => canAccess(event) === 'main' ? pendingPage : undefined);
+  ipcMain.handle('claim-main-intro', event => {
+    if (canAccess(event) !== 'main') return false;
+    const window = BrowserWindow.fromWebContents(event.sender);
+    if (!window?.isVisible() || window.isMinimized()) return null;
+    if (mainIntroConsumed) return false;
+    mainIntroConsumed = true;
+    return true;
+  });
   ipcMain.handle('main-view', event => canAccess(event) === 'main' ? mainView : undefined);
   ipcMain.handle('remember-main-view', (event, value: unknown) => {
     if (canAccess(event) !== 'main' || !object(value)) return;

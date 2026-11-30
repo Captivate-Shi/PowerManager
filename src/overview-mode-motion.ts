@@ -1,7 +1,7 @@
 import { containedImage, fadeReflection, stageReflection } from './device-art-motion';
 
 type Box = Pick<DOMRect, 'x' | 'y' | 'width' | 'height'>;
-type Photo = { src: string; deviceId: string; rect: Box; filter: string; opacity: number; matteRight: number };
+type Photo = { src: string; deviceId: string; rect: Box; filter: string; opacity: number; matteRight: number; matteOpen: number };
 type Frame = { photo?: Photo; rail?: Box };
 type Mode = 'stage' | 'list';
 type Running = { animations: Animation[]; node?: HTMLImageElement; reflection?: ReturnType<typeof fadeReflection> };
@@ -21,7 +21,7 @@ export class OverviewModeMotion {
     if (proxy?.dataset.deviceId === deviceId) {
       const style = getComputedStyle(proxy);
       return { rail, photo: { src: proxy.src, deviceId, rect: proxy.getBoundingClientRect(),
-        filter: style.filter, opacity: Number(style.opacity), matteRight: this.liveMatteRight() } };
+        filter: style.filter, opacity: Number(style.opacity), matteRight: this.liveMatteRight(), matteOpen: Number(getComputedStyle(this.plane).getPropertyValue('--overview-matte-open')) } };
     }
     const target = this.desk.querySelector<HTMLImageElement>(
       mode === 'stage'
@@ -36,12 +36,12 @@ export class OverviewModeMotion {
     return { rail, photo: { src: target.currentSrc || target.src, deviceId, rect: fitted,
       filter: getComputedStyle(layer ?? target).filter,
       opacity: (layer ? Number(getComputedStyle(layer).opacity) : 1) * (frame ? Number(getComputedStyle(frame).opacity) : 1),
-      matteRight: frame?.getBoundingClientRect().right ?? innerWidth } };
+      matteRight: frame?.getBoundingClientRect().right ?? innerWidth, matteOpen: frame ? 0 : 1 } };
   }
 
   private liveMatteRight() {
     const plane = this.plane.getBoundingClientRect();
-    const mask = getComputedStyle(this.plane).maskSize.match(/^([\d.]+)px\s/);
+    const mask = getComputedStyle(this.plane).getPropertyValue('--overview-matte-width').trim().match(/^([\d.]+)px$/);
     return mask ? plane.left + Number(mask[1]) : plane.right;
   }
 
@@ -85,23 +85,26 @@ export class OverviewModeMotion {
         ], timing));
         // Use the same soft edge as the real list artwork, moving its width
         // instead of swapping a hard clip for a feathered one at handoff.
-        const matte = (right: number) => `${Math.max(0, right - plane.left)}px 100%`;
-        animations.push(this.plane.animate([{ maskSize: matte(first.matteRight) }, { maskSize: matte(last.matteRight) }], timing));
+        const matte = (right: number) => `${Math.max(0, right - plane.left)}px`;
+        animations.push(this.plane.animate([
+          { '--overview-matte-width': matte(first.matteRight), '--overview-matte-open': String(first.matteOpen) },
+          { '--overview-matte-width': matte(last.matteRight), '--overview-matte-open': String(last.matteOpen) },
+        ], timing));
       }
     }
     if (rail && from.rail && to.rail && from.rail.width > 0 && to.rail.width > 0) {
       const before = from.rail, after = to.rail;
-      const dx = before.x - after.x;
+      const dx = before.x - after.x, dy = before.y - after.y;
       const spring = mode === 'list' ? Math.min(27, Math.round(after.width * .037),
         Math.max(0, innerWidth - after.x - after.width - 12)) : -6;
       const leading = mode === 'list' ? -Math.min(9, Math.round(spring * .35), Math.max(0, after.x - 12)) : 3;
       this.desk.dataset.overviewRailMotion = mode;
       const transform = getComputedStyle(rail).transform;
       const base = transform === 'none' ? '' : ' ' + transform;
-      const pose = (x: number) => `translate3d(${x}px,0,0)` + base;
+      const pose = (x: number, y = 0) => `translate3d(${x}px,${y}px,0)` + base;
       animations.push(rail.animate([
-        { transform: pose(dx), width: before.width + 'px' },
-        { offset: .58, transform: pose(dx * .19), width: (before.width + (after.width - before.width) * .82) + 'px', easing: 'cubic-bezier(.25,.55,.38,1)' },
+        { transform: pose(dx, dy), width: before.width + 'px' },
+        { offset: .58, transform: pose(dx * .19, dy * .16), width: (before.width + (after.width - before.width) * .82) + 'px', easing: 'cubic-bezier(.25,.55,.38,1)' },
         { offset: .81, transform: pose(leading), width: (after.width + spring) + 'px', easing: 'cubic-bezier(.32,0,.43,1)' },
         { transform: pose(0), width: after.width + 'px' },
       ], { duration: 440, fill: 'both', easing: 'linear' }));

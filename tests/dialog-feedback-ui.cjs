@@ -99,15 +99,21 @@ const output = process.env.DIALOG_REVIEW_OUT;
         for (const message of ['采集程序尚未就绪，请稍后重新扫描。', '扫描设备失败，请重新扫描。', '未收到设备列表，请重新扫描。']) {
           await expect(diag.getByRole('alert')).toHaveText(message);
           await expect(page.getByText(message, { exact: true })).toHaveCount(1);
-          await expect(combo).toBeDisabled();
+          await expect(combo).toHaveCount(0);
+          await expect(button(diag, '手动填写')).toBeEnabled();
           await expect(diag.getByText(/未识别到可选设备/)).toHaveCount(0);
           if (output && width === 1250 && message.startsWith('采集')) await page.screenshot({ path: resolve(output, '余电-诊断扫描失败.png') });
+          if (message.startsWith('未收到')) {
+            await button(diag, '手动填写').click();
+            const field = diag.getByRole('textbox', { name: '填写设备型号' });
+            await expect(field).toBeFocused();
+            await field.fill('未识别的无线键盘');
+          }
           await button(diag, '重新扫描').click();
         }
         await expect(combo).toBeEnabled();
-        await expect(diag.getByText(/未识别到可选设备/)).toBeVisible();
-        await combo.selectOption('manual');
-        await expect(diag.getByRole('textbox', { name: '填写设备型号' })).toBeVisible();
+        await expect(combo).toHaveValue('manual');
+        await expect(diag.getByRole('textbox', { name: '填写设备型号' })).toHaveValue('未识别的无线键盘');
         await page.keyboard.press('Escape');
 
         await button(page, '设备').click();

@@ -101,6 +101,7 @@ export interface DesktopApi {
   onToast?(fn: (value: Toast | null) => void): () => void;
   trayPresent?(): Promise<void>;
   mainPresent?(): Promise<void>;
+  claimMainIntro?(): Promise<boolean | null>;
   windowAction?(action: 'drag' | 'minimize' | 'maximize' | 'close'): Promise<void>;
   mainView?(): Promise<MainView | undefined>;
   rememberMainView?(view: MainView): Promise<void>;
