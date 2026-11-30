@@ -27,6 +27,7 @@ window.powerManager = {
   trayPresent: () => invoke('tray-present'),
   mainPresent: () => invoke('main-present'),
   windowAction: action => invoke('window-action', action),
+  claimMainIntro: () => invoke('claim-main-intro'),
   mainView: () => invoke('view').then(value => value ?? undefined),
   rememberMainView: view => invoke('remember', view),
   command: async command => {

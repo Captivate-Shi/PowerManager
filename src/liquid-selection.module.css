@@ -1,13 +1,13 @@
 .definitions { position: fixed; overflow: hidden; pointer-events: none; }
 .glass {
   position: absolute; inset: 0; z-index: 0; pointer-events: none;
-  border: 1px solid color-mix(in srgb, var(--blue) 30%, var(--line));
+  border: 1px solid var(--selection-border);
   border-radius: inherit;
   background:
-    linear-gradient(164deg, color-mix(in srgb, var(--ink) 9%, transparent), transparent 40%),
-    color-mix(in srgb, var(--selected-surface) 55%, transparent);
-  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--ink) 26%, transparent),
-    inset 0 -1px 0 color-mix(in srgb, var(--blue) 12%, transparent), 0 2px 9px #03060c35;
+    linear-gradient(164deg, var(--surface-sheen, #ffffff18), transparent 40%),
+    var(--ui-lens);
+  box-shadow: inset 0 1px 0 var(--surface-sheen, #ffffff3a),
+    inset 0 -1px 0 color-mix(in srgb, var(--blue) 12%, transparent), 0 2px 9px var(--art-shadow, var(--ui-shadow));
 }
 .glass[data-refracting] {
   backdrop-filter: var(--lens) saturate(1.12) brightness(1.08);
@@ -15,26 +15,31 @@
 .glass::before {
   content: ""; position: absolute; inset: 0; border-radius: inherit;
   box-shadow: inset 1px 0 4px color-mix(in srgb, var(--blue) 14%, transparent),
-    inset -1px 0 3px color-mix(in srgb, var(--ink) 10%, transparent);
+    inset -1px 0 3px var(--surface-sheen, #ffffff16);
 }
 .glass[data-liquid-selection="tab"] {
   background:
-    linear-gradient(168deg, color-mix(in srgb, var(--ink) 13%, transparent), transparent 53%),
-    color-mix(in srgb, var(--ink) 8%, transparent);
-  border-color: color-mix(in srgb, var(--ink) 15%, transparent);
-  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--ink) 21%, transparent),
-    inset 0 -1px 0 color-mix(in srgb, var(--ink) 7%, transparent);
+    linear-gradient(168deg, var(--surface-sheen, #ffffff21), transparent 53%),
+    var(--selected-surface);
+  border-color: var(--selection-border);
+  box-shadow: inset 0 1px 0 var(--surface-sheen, #ffffff36),
+    inset 0 -1px 0 color-mix(in srgb, var(--blue) 12%, transparent);
 }
-/* The surface settles; device art, text and the row's hit box stay still. */
-@media (prefers-reduced-motion: no-preference) {
-  .glass[data-liquid-selection="row"] { animation: selection-settle 260ms ease-out; }
-  @keyframes selection-settle {
-    0% { opacity: .28; transform: scale(.976, .90); }
-    53% { opacity: 1; transform: scale(1.006, 1.045); }
-    78% { transform: scale(.998, .99); }
-    100% { transform: none; }
-  }
+/* Track and thumb share a flat glass finish: tint + refraction, no outer shadow. */
+.glass:is([data-liquid-selection="segment-track"], [data-liquid-selection="segment-thumb"]) {
+  box-shadow: none;
+  border-color: var(--line);
+  background: var(--ui-switch-track);
+  backdrop-filter: blur(7px) saturate(.90);
 }
+.glass:is([data-liquid-selection="segment-track"], [data-liquid-selection="segment-thumb"])::before { box-shadow: none; }
+.glass[data-liquid-selection="segment-track"][data-refracting] { backdrop-filter: var(--lens) blur(7px) saturate(.90); }
+.glass[data-liquid-selection="segment-thumb"] {
+  border-color: color-mix(in srgb, var(--blue) 38%, transparent);
+  background: var(--ui-switch-thumb);
+  backdrop-filter: blur(2px);
+}
+.glass[data-liquid-selection="segment-thumb"][data-refracting] { backdrop-filter: var(--lens) blur(2px) saturate(1.06); }
 @media (prefers-reduced-transparency: reduce), (forced-colors: active) {
   .glass[data-liquid-selection], .glass[data-refracting] {
     backdrop-filter: none; box-shadow: none; border-color: var(--focus-ring); background: var(--selected-surface);
@@ -42,4 +47,12 @@
 }
 @media (forced-colors: active) {
   .glass[data-liquid-selection] { background: Canvas; border-color: Highlight; }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .glass[data-liquid-selection="segment-track"] { background: var(--panel); border-color: var(--line-strong); }
+  .glass[data-liquid-selection="segment-thumb"] { background: var(--selected-surface); }
+}
+@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+  .glass:is([data-liquid-selection="segment-track"], [data-liquid-selection="segment-thumb"]) { backdrop-filter: none; }
 }

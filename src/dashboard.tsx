@@ -1,8 +1,9 @@
+import { LiquidSelection } from './liquid-selection';
 import * as Collapsible from '@radix-ui/react-collapsible';
 import * as Menu from '@radix-ui/react-dropdown-menu';
 import { Activity, ArrowLeft, Bell, BellOff, Bluetooth, Cable, ChevronDown, ChevronRight, CircleAlert, CircleCheck, Clock, Copy, Ellipsis, FolderOpen, LayoutGrid, List, MonitorSmartphone, Pencil, Plus, RefreshCw, Search, ShieldCheck, TriangleAlert, Unplug, X, Zap } from 'lucide-react';
 import { Activity as ReactActivity, useEffect, useLayoutEffect, useRef, useState, type RefObject, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
-import { ColdStartMotion } from './cold-start-motion';
+import { AmbientMotion } from './cold-start-motion';
 import { flushSync } from 'react-dom';
 import { pendingChargeRoute, defaultPollIntervalSeconds, defaults, historyRanges, inventoryState, isConnected, isDesktopToastSeconds, isPollIntervalSeconds, isLiveDualSenseFull, isHistoryRange, isHistoryRangeWithin, isMuteDuration, limitHistoryRange, muteDurationLabel, muteDurations, severity, type Command, type CommandResult, type CompatibilitySelection, type Device, type DiagnosticDevice, type Found, type HistoryRange, type MainView, type Snapshot } from './model';
 import { api, Art, BatteryMeter, Brand, Chart, CompareChart, Connection, dateLabel, heroPrepared, Modal, prepareHero, readingLabel, readingTimeLabel, readingUpdated, SectionTitle, SelectControl, SettingRow, StatusTag, studioPath, SwitchControl, tone } from './ui';
@@ -10,7 +11,6 @@ import s from './panel.module.css';
 import look from './scene.module.css';
 import listLook from './overview-list.module.css';
 import { allowOverviewMotion, OverviewModeMotion } from './overview-mode-motion';
-import { LiquidSelection } from './liquid-selection';
 import { JellyNav } from './jelly-nav';
 import { SceneBattery, SceneStage } from './device-scene';
 import { compareDevices, rememberSortConnections } from './device-order';
@@ -23,7 +23,10 @@ import { previewDevice as makePreviewDevice } from './demo';
 import { compareLimit, historyAnchor, historyRangeLabels, historyStart } from './history-plot';
 import { historyComparisonSlots, readHistorySlots, saveHistorySlots, updateHistoryComparison } from './history-preferences';
 import { historyStorageEstimate } from './history-storage';
-import { applyMainPalette, palettes, readPalette, savePalette, type Palette } from './theme';
+import { applyAppearance, palettes, readPalette, savePalette, type Palette } from './theme';
+import { readWallpaper, storeWallpaper, type Wallpaper } from './wallpaper';
+import { changeTheme, skipThemeTransition, themeOrigin, type ThemeOrigin } from './theme-transition';
+import { WallpaperEditor } from './wallpaper-editor';
 import { DetentSlider } from './detent-slider';
 import { canReuseStageEntry, paintStage, shifted, stageLanding, stagePose, stageReleaseLead, stageRest, stageTravel, stageVelocity, type StagePose, type StageSample } from './stage-gesture';
 import { animateDetailPhoto, detailPhoto, fadeDetailPhoto, fadeReflection, freezeReflection, stageReflection } from './device-art-motion';
@@ -57,14 +60,38 @@ const toastDurationChoices = [
 const retentionChoices = historyChoices.map(choice => ({ ...choice, detail: historyStorageEstimate(choice.value) }));
 const thresholdDetents = Array.from({ length: 9 }, (_, index) => ({ value: (index + 1) * 10, major: index % 2 === 0 }));
 
+const studioPalettes = { ...Object.fromEntries(palettes.map(([id]) => [
+  '--preview-' + id, `url("${studioPath(id === 'graphite' ? 'stage.webp' : 'stage-' + id + '.webp')}")`,
+])), '--preview-custom': `url("${new URL('./wallpapers/night.webp', document.baseURI).href}")` } as CSSProperties;
+
 export function Dashboard({ state, remembered }: { state: Snapshot; remembered?: MainView }) {
   const [page, setPage] = useState<Page>(remembered?.page ?? 'overview');
   const [palette, setPalette] = useState(readPalette);
-  const choosePalette = (value: Palette) => {
-    setPalette(value);
-    savePalette(value);
+  const [wallpaper, setWallpaper] = useState(readWallpaper);
+  const choosePalette = (value: Palette, origin?: ThemeOrigin) => {
+    if (value === palette && !wallpaper.enabled) return;
+    changeTheme(() => {
+      try {
+        if (wallpaper.enabled) setWallpaper(storeWallpaper({ ...wallpaper, enabled: false }));
+        setPalette(value);
+        savePalette(value);
+      } catch { setFeedback({ text: '无法切换配色，当前外观未更改。', error: true }); }
+    }, origin);
   };
-  useLayoutEffect(() => applyMainPalette(palette), [palette]);
+  const updateWallpaper = (patch: Partial<Wallpaper>, origin?: ThemeOrigin) => {
+    const next = readWallpaper();
+    if (Object.entries(patch).every(([key, value]) => next[key as keyof Wallpaper] === value)) return;
+    changeTheme(() => {
+      try {
+        setWallpaper(storeWallpaper({ ...readWallpaper(), ...patch }));
+      } catch {
+        applyAppearance(palette, wallpaper, 'main');
+        setFeedback({ text: '无法保存背景，当前外观未更改。', error: true });
+      }
+    }, origin);
+  };
+  const activePalette = wallpaper.enabled ? wallpaper.tone : palette;
+  useLayoutEffect(() => applyAppearance(palette, wallpaper, 'main'), [palette, wallpaper]);
   const [selected, select] = useState<string | undefined>(remembered?.selected);
   const [detailId, setDetailId] = useState<string | undefined>(remembered?.detailId);
   const [featured, chooseFeatured] = useState<string | undefined>(remembered?.featured);
@@ -241,6 +268,7 @@ export function Dashboard({ state, remembered }: { state: Snapshot; remembered?:
   }, []);
 
   function navigate(next: Page) {
+    skipThemeTransition();
     if (next === page) {
       if (detailed) closeDetail();
       return;
@@ -260,9 +288,11 @@ export function Dashboard({ state, remembered }: { state: Snapshot; remembered?:
     if (isHistoryRange(value) && isHistoryRangeWithin(value, historyRetention)) setCurrentHistoryRange(value);
   };
   const headings: Record<Page, string> = { overview: '我的桌面', devices: '我的设备', alerts: '提醒', history: '电量对比', settings: '设置' };
-  return <div className={s.shell + ' ' + look.shell + ' ' + preferences.mainPalette} data-theme={palette} data-view={detailed ? 'detail' : page}
-    style={{ '--studio-stage': `url("${studioPath('stage.webp')}")`, '--alert-stage': `url("${studioPath('alerts-stage.webp')}")` } as CSSProperties}>
-    <ColdStartMotion cold={inventory === 'cold'} visible={page === 'overview' && !detailed} />
+  return <div className={s.shell + ' ' + look.shell + ' ' + preferences.mainPalette} data-theme={activePalette} data-view={detailed ? 'detail' : page}
+    data-ambient-custom={wallpaper.enabled || undefined}
+    style={studioPalettes}>
+    {wallpaper.enabled && <div data-wall-layer="main" aria-hidden="true" />}
+    <AmbientMotion palette={activePalette} custom={wallpaper.enabled} />
     <a className={s.skipLink} draggable={false} href="#main-content">跳到主要内容</a>
     <header className={s.topbar + ' ' + look.topbar}
       onMouseDown={event => { if (event.button === 0 && event.detail === 1 && api.windowAction && !(event.target as HTMLElement).closest?.('button, nav, a')) void api.windowAction('drag').catch(() => {}); }}
@@ -278,7 +308,7 @@ export function Dashboard({ state, remembered }: { state: Snapshot; remembered?:
       </div>}
     </header>
     <main className={s.content + ' ' + look.content} id="main-content" tabIndex={-1} ref={main}>
-      <div className={s.pageBody} hidden={!!detailed}>
+      <div className={s.pageBody} data-wall-page="" hidden={!!detailed}>
       <header className={s.heading + (page === 'overview' ? ' ' + look.deskToolbar : '')} data-history={page === 'history'} data-page-heading={page}><div><h1>{headings[page]}</h1></div>
         {((page === 'overview' && inventory !== 'cold') || page === 'devices') && <div className={s.headingActions}>
           {page === "devices" && !starting && <label className={s.searchBox}><Search size={17} aria-hidden="true" />
@@ -304,15 +334,15 @@ export function Dashboard({ state, remembered }: { state: Snapshot; remembered?:
         <History key={historyRetention} state={state} starting={inventory === 'cold'} find={() => setFinding(true)} range={viewRange}
           retention={historyRetention} chooseRange={chooseHistoryRange} slots={historySlots} setSlots={chooseHistorySlots} />
       </ReactActivity>}
-      {page === 'settings' && <Settings state={state} run={run} palette={palette} choosePalette={choosePalette} retention={historyRetention} position={settingsPosition} />}
+      {page === 'settings' && <Settings state={state} run={run} palette={palette} choosePalette={choosePalette} wallpaper={wallpaper} updateWallpaper={updateWallpaper} retention={historyRetention} position={settingsPosition} />}
       </div>
-      {detailed && <div className={s.pageBody}>
+      {detailed && <div className={s.pageBody} data-wall-page="">
         <header className={s.fullHeader + ' ' + look.detailBack}>
           <button className={look.ghost} ref={detailBack} onClick={closeDetail}><ArrowLeft size={16} aria-hidden="true" />返回{pages.find(([id]) => id === page)?.[1]}</button>
         </header>
         <Details key={detailed.id} device={detailed} state={state} run={run} reportFeedback={setFeedback} full />
       </div>}
-      <footer className={s.appFooter + ' ' + look.footer} data-cold={page === 'overview' && !detailed && inventory === 'cold'}>
+      <footer className={s.appFooter + ' ' + look.footer} data-wall-footer="" data-cold={page === 'overview' && !detailed && inventory === 'cold'}>
         <span className={s.monitorState}><i data-state={state.collector} />{state.collector === "ready" ? "后台监测中" : "等待采集"}</span>
         {page === "overview" && !detailed && <button className={s.textButton} onClick={() => navigate("alerts")}>管理提醒 <ChevronRight size={16} /></button>}
         <small>{state.demo ? '示例数据' : '电量以设备或 Windows 上报为准'}</small>
@@ -687,7 +717,7 @@ function Overview({ state, openDetail, showDevices, find, chosen, choose, mode, 
       <h2>正在识别设备</h2>
     </div>}
     {featured && !initial && mode === 'stage' && <section ref={hero} className={look.hero + (stageResumed ? ' ' + listLook.stageResume : '')} aria-label="主设备">
-      <div className={look.heroData + ' ' + listLook.modeStageCopy} aria-live="polite">
+      <div className={look.heroData + ' ' + listLook.modeStageCopy} data-wall-copy="" aria-live="polite">
         <h2 title={featured?.name}>{featured.name}</h2>
         <SceneBattery device={featured} state={state} phase={phase} />
         <div className={look.heroMeta}>
@@ -776,14 +806,14 @@ function Overview({ state, openDetail, showDevices, find, chosen, choose, mode, 
           const facts = overviewListFacts(device, state, inventory === 'ready');
           return <div key={device.id} className={listLook.entry} data-mode-row=""
           data-list-selected={mode === 'list' && device.id === featured?.id ? '' : undefined}>
-          {device.id === featured?.id && <LiquidSelection />}
+          {device.id === featured?.id && <span data-list-selection-mark="" aria-hidden="true" />}
           <button className={look.railRow + ' ' + listLook.selectRow} aria-label={device.name}
             aria-description={mode === 'list' ? facts.description : undefined}
             aria-pressed={device.id === featured?.id} disabled={initial}
             title={device.name} onClick={() => mode === 'stage' ? activate(device) : previewInList(device)}
             onDoubleClick={() => openFeatured(device)}>
             <Art device={device} variant="card" />
-            <div className={look.railInfo + ' ' + listLook.sharedInfo}>
+            <div className={look.railInfo + ' ' + listLook.sharedInfo} data-wall-device-copy="">
               <div className={look.railName}><b>{device.name}</b></div>
               <strong className={look.railValue} data-tone={tone(device, state)}>{isLiveDualSenseFull(device) ? '已充满' : readingLabel(device.reading)}</strong>
               <span className={listLook.modeExtra} data-mode-extra="" aria-hidden={mode !== 'list' || undefined}>
@@ -844,12 +874,12 @@ function Devices({ state, sortConnections, selected, pick, filter, setFilter, qu
     <div ref={split} className={s.deviceSplit + ' ' + look.deviceSplit}>
       <section className={s.deviceListing + ' ' + look.deviceListing} data-scroll-pane="">
         {visible.length ? <table className={s.deviceTable + ' ' + look.deviceTable}><caption>设备（{visible.length}）</caption>
-          <thead><tr><th scope="col">设备</th><th scope="col">连接</th><th scope="col">电量</th><th scope="col">状态</th><th scope="col">操作</th></tr></thead>
+          <thead className={s.visuallyHiddenHead}><tr><th scope="col">设备</th><th scope="col">连接</th><th scope="col">电量</th><th scope="col">状态</th><th scope="col">操作</th></tr></thead>
           <DeviceRowMotion ids={visible.map(device => device.id)} scope={filter + '\0' + needle}>{visible.map(device => {
             const alert = level(device, state);
             return <tr key={device.id} data-device-row={device.id} data-selected={device.id === detail?.id}
             onClick={() => pick(device.id)} onDoubleClick={() => openPreview(device)}>
-            <td>{device.id === detail?.id && <LiquidSelection />}<button className={s.deviceName} type="button" aria-pressed={device.id === detail?.id} title={device.name}
+            <td>{device.id === detail?.id && <span data-list-selection-mark="" aria-hidden="true" />}<button className={s.deviceName} type="button" aria-pressed={device.id === detail?.id} title={device.name}
               aria-description="选择后在右侧预览，可用查看详情按钮打开完整页面"
               onClick={event => { event.stopPropagation(); pick(device.id); }}>
               <Art device={device} /><b>{device.name}</b>
@@ -906,6 +936,10 @@ function Details({ device, state, run, reportFeedback, full, openFull }: { devic
       <div className={s.detailReadout + (full ? ' ' + look.detailReadout : '')} data-scroll-pane=""><div className={s.batteryPanel} data-tone={tone(device, state)}>
         <div className={s.readoutLabel}><span>{!device.reading ? '无数据' : '电量'}</span>{full && !isLiveDualSenseFull(device) && <span className={s.readingState}>{batteryState(device, state)}</span>}</div>
         <SceneBattery state={state} device={device} phase={state.refreshing ? "refreshing" : "ready"} /></div>
+        {full && <section className={s.detailHistory + ' ' + look.detailHistory}>
+          <SectionTitle>电量趋势 <span>近 24 小时</span></SectionTitle>
+          <Chart device={device} revision={device.lastRead} threshold={savedLimit} large />
+        </section>}
         <dl className={s.detailsFacts}>
           {full && isLiveDualSenseFull(device) && <div><Activity size={21} /><div><dt>设备上报区间</dt><dd>{readingLabel(device.reading)}</dd></div></div>}
           <div><ShieldCheck size={21} /><div><dt>读取状态</dt><dd>{device.reason}</dd></div></div>
@@ -940,10 +974,6 @@ function Details({ device, state, run, reportFeedback, full, openFull }: { devic
                 <MonitorSmartphone size={15} aria-hidden="true" />停止监测</Menu.Item></>}
             </Menu.Content></Menu.Portal></Menu.Root>
         </footer>
-        {full && <section className={s.detailHistory + ' ' + look.detailHistory}>
-          <SectionTitle>电量趋势 <span>近 24 小时</span></SectionTitle>
-          <Chart device={device} revision={device.lastRead} threshold={savedLimit} large />
-        </section>}
       </div>
     </div>
     {editing && <Modal title="编辑设备备注" description={'识别名称：' + (device.recognizedName ?? device.name)} hint="备注可填 1–50 个字符，清空后保存可恢复原名。" onClose={() => edit(false)}>
@@ -1003,7 +1033,7 @@ function Alerts({ state, run, open }: { state: Snapshot; run: Run; open: (id: st
             <BatteryMeter device={device} state={state} />
             <small>{state.deviceSettings[device.id]?.muted ? '已静音' : status?.ignored === severityValue ? '已忽略本次' : (status?.snoozeUntil ?? 0) > Date.now() ? '提醒暂停至 ' + dateLabel(status?.snoozeUntil ?? null) : severityValue === 'critical' ? '电量告急' : ''}</small>
           </div>
-          <div className={preferences.chargeActions}><button className={s.button} onClick={() => { void run({ type: 'snooze', id: device.id }); }}>{snoozeAction(state.settings.snooze)}</button>
+          <div className={preferences.chargeActions}><button className={preferences.snoozeAction} onClick={() => { void run({ type: 'snooze', id: device.id }); }}>{snoozeAction(state.settings.snooze)}</button>
             <Menu.Root><Menu.Trigger asChild><button className={s.iconButton} aria-label={device.name + '的提醒操作'}><Ellipsis size={19} /></button></Menu.Trigger>
               <Menu.Portal><Menu.Content className={s.popover} align="end" sideOffset={5}><Menu.Item className={s.menuOption} onSelect={() => { void run({ type: 'ignore', id: device.id }); }}>忽略本次</Menu.Item></Menu.Content></Menu.Portal>
             </Menu.Root>
@@ -1034,11 +1064,17 @@ function Alerts({ state, run, open }: { state: Snapshot; run: Run; open: (id: st
       </form>
       <div className={preferences.repeat}><SettingRow title="重复提醒"><SelectControl label="重复提醒间隔" value={String(state.settings.repeat)} onChange={value => patch({ repeat: Number(value) })} choices={minutes([0, 15, 30, 60, 120])} /></SettingRow></div>
       <div className={preferences.notificationPreview}>
-        <h3>桌面通知预览</h3>
+        <div className={preferences.previewHeading}>
+          <h3>桌面通知预览</h3>
+          <div className={preferences.previewSwitch} role="group" aria-label="通知预览级别" data-preview={preview}>
+            <LiquidSelection kind="segment-track" />
+            <span className={preferences.previewThumb} data-preview-thumb="" aria-hidden="true"><LiquidSelection kind="segment-thumb" /></span>
+            {(['low', 'critical'] as const).map(value => <button type="button" key={value} aria-pressed={preview === value} onClick={() => setPreview(value)}>{value === 'low' ? '低电量' : '电量告急'}</button>)}
+          </div>
+        </div>
         <button className={preferences.notificationCard} aria-label={preview === 'low' ? '发送低电量测试通知' : '发送电量告急测试通知'} onClick={() => { void run({ type: 'preview', severity: preview, ...(previewTarget ? { id: previewTarget.id } : {}) }); }}>
           <Art device={previewDevice} /><span><small>发送测试通知</small><span>{previewDevice.name} <strong data-level={preview}>{readingLabel(previewDevice.reading)}</strong></span></span><Bell size={16} aria-hidden="true" />
         </button>
-        <div className={preferences.previewSwitch} role="group" aria-label="通知预览级别">{(['low', 'critical'] as const).map(value => <button key={value} aria-pressed={preview === value} onClick={() => setPreview(value)}>{value === 'low' ? '低电量' : '电量告急'}</button>)}</div>
       </div>
       <details className={preferences.morePreferences}><summary>通知与静音 <ChevronDown size={16} /></summary>
         <SettingRow title="桌面弹窗"><SwitchControl label="桌面弹窗" checked={state.settings.desktopToasts} onChange={() => { void run({ type: 'toggleAlertSetting', key: 'desktopToasts' }); }} /></SettingRow>
@@ -1112,12 +1148,13 @@ function History({ state, starting, find, range, retention, chooseRange, slots, 
         {state.devices.length > 1 && (loading ? compareButton : <Menu.Root>
           <Menu.Trigger asChild>{compareButton}</Menu.Trigger>
           <Menu.Portal><Menu.Content align="end" sideOffset={6} className={s.historyMenu} aria-label="可对比设备">
+            {activeIds.length >= compareLimit && <Menu.Label className={s.historyMenuLimit}>最多对比 {compareLimit} 台</Menu.Label>}
             {ordered.map(item => {
               const checked = seriesSlots.has(item.id);
               return <Menu.CheckboxItem key={item.id} checked={checked} className={s.menuOption}
                 disabled={checked ? activeIds.length === 1 : activeIds.length >= compareLimit}
                 onCheckedChange={() => toggle(item.id)}>
-                <span>{item.name}</span><Menu.ItemIndicator aria-hidden="true">✓</Menu.ItemIndicator>
+                <span>{item.name}</span>
               </Menu.CheckboxItem>;
             })}
           </Menu.Content></Menu.Portal>
@@ -1131,8 +1168,8 @@ function History({ state, starting, find, range, retention, chooseRange, slots, 
   return <CompareChart devices={selected} starting={starting} anchor={now} range={range} seriesSlots={seriesSlots}
     threshold={single ? state.deviceSettings[single.id]?.low ?? state.settings.low : undefined} layout={renderComparison} />;
 }
-function Settings({ state, run, palette, choosePalette, retention, position }: {
-  state: Snapshot; run: Run; palette: Palette; choosePalette: (palette: Palette) => void;
+function Settings({ state, run, palette, choosePalette, wallpaper, updateWallpaper, retention, position }: {
+  state: Snapshot; run: Run; palette: Palette; choosePalette: (palette: Palette, origin: ThemeOrigin) => void; wallpaper: Wallpaper; updateWallpaper: (patch: Partial<Wallpaper>, origin?: ThemeOrigin) => void;
   retention: HistoryRange; position: RefObject<{ category: string; top: number }>;
 }) {
   const [shorter, setShorter] = useState<HistoryRange>();
@@ -1204,7 +1241,7 @@ function Settings({ state, run, palette, choosePalette, retention, position }: {
   }, [position]);
   return <div className={preferences.settings} data-page="settings">
     <nav className={preferences.settingsNav} aria-label="设置分类">{[['appearance', '外观'], ['runtime', '运行与托盘'], ['history', '记录'], ['diagnostics', '诊断']].map(([id, title]) =>
-      <button type="button" key={id} aria-controls={'settings-' + id} aria-current={active === id ? 'location' : undefined} onClick={() => {
+      <button type="button" key={id} aria-controls={'settings-' + id} aria-current={active === id ? 'location' : undefined} data-list-selection-item="" onClick={() => {
         const pane = sections.current;
         const heading = pane?.querySelector<HTMLElement>('#settings-' + id + ' h2');
         if (!pane || !heading) return;
@@ -1221,10 +1258,17 @@ function Settings({ state, run, palette, choosePalette, retention, position }: {
         <h2 id="appearance-heading" tabIndex={-1}>外观</h2>
         <div className={preferences.currentColor} role="group" aria-label="配色"><span>配色</span>
           <div>{palettes.map(([id, label]) => <label key={id} data-palette={id}>
-            <input type="radio" name="appearance-palette" checked={palette === id} onChange={() => choosePalette(id)} />
-            <i aria-hidden="true">{palette === id ? '✓' : ''}</i>{label}
-          </label>)}</div>
+            <input type="radio" name="appearance-palette" checked={!wallpaper.enabled && palette === id} onChange={event => choosePalette(id, themeOrigin(event.currentTarget.closest('label') ?? event.currentTarget))} />
+            <i aria-hidden="true">{!wallpaper.enabled && palette === id ? '✓' : ''}</i>{label}
+          </label>)}
+            <label data-palette="custom">
+              <input type="radio" name="appearance-palette" checked={wallpaper.enabled} aria-controls="custom-wallpaper-options"
+                onChange={event => updateWallpaper({ enabled: true }, themeOrigin(event.currentTarget.closest('label') ?? event.currentTarget))} />
+              <i aria-hidden="true">{wallpaper.enabled ? '✓' : ''}</i>自定义
+            </label>
+          </div>
         </div>
+        {wallpaper.enabled && <WallpaperEditor current={wallpaper} update={updateWallpaper} />}
         <ZoomControl name="主界面" value={state.settings.zoom} apply={value => run({ type: 'settings', patch: { zoom: value } })} />
         <ZoomControl name="托盘浮窗" value={state.settings.trayZoom} apply={value => run({ type: 'settings', patch: { trayZoom: value } })} />
       </section>
@@ -1280,6 +1324,7 @@ function CompatibilityPicker({ run, close }: { run: Run; close: () => void }) {
   const [saved, setSaved] = useState<{ file: string; json: string }>();
   const [copied, setCopied] = useState(false);
   const resultFocus = useRef<HTMLDivElement>(null);
+  const manualModel = useRef<HTMLInputElement>(null);
   useEffect(() => { if (saved) resultFocus.current?.focus({ preventScroll: true }); }, [saved]);
   const [error, setError] = useState('');
   const [scanError, setScanError] = useState('');
@@ -1300,14 +1345,14 @@ function CompatibilityPicker({ run, close }: { run: Run; close: () => void }) {
       return { value: device.key, label: duplicate ? label + ' · ' + (index + 1) : label,
         detail: [device.connection, !device.connected ? '未连接' : undefined].filter(Boolean).join(' · ') };
     }),
-    ...(!scanError ? [{ value: 'manual', label: '列表中没有我的设备' }] : []),
+    ...(!scanError || manual ? [{ value: 'manual', label: '列表中没有我的设备' }] : []),
   ];
   async function scan() {
     const sequence = ++scanSequence.current;
     setScanning(true);
     setDevices([]);
     setScanError('');
-    changeChoice('choose');
+    if (!manual) changeChoice('choose');
     try {
       const reply = await runRef.current({ type: 'diagnosticDevices' }, { inlineError: true });
       if (!mounted.current || sequence !== scanSequence.current) return;
@@ -1417,15 +1462,16 @@ function CompatibilityPicker({ run, close }: { run: Run; close: () => void }) {
       </div>
     </div> : <form style={{ display: 'grid', gap: 14, marginTop: 14 }} onSubmit={event => { event.preventDefault(); void generate(); }}>
       <div style={fieldStyle}>
-        <span>设备型号</span>
+        {(!scanError || !manual) && <span>设备型号</span>}
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <select aria-label="设备型号" className={s.select} style={{ minHeight: 34, minWidth: 145 }}
+          {!scanError && <select aria-label="设备型号" className={s.select} style={{ minHeight: 34, minWidth: 145 }}
             value={choice} onChange={event => changeChoice(event.target.value)} disabled={scanning || working || !!scanError}>
             {options.map(option => <option key={option.value} value={option.value}>
               {option.label}{option.value !== choice && 'detail' in option && option.detail ? ' · ' + option.detail : ''}
             </option>)}
-          </select>
+          </select>}
           <button className={s.button} type="button" disabled={scanning || working} onClick={() => { void scan(); }}>重新扫描</button>
+          {scanError && !manual && <button className={s.button} type="button" disabled={working} onClick={() => { changeChoice('manual'); requestAnimationFrame(() => manualModel.current?.focus()); }}>手动填写</button>}
         </div>
       </div>
       {selected && (transport || selected.firmware) && <div className={preferences.reportMetadata}>
@@ -1437,7 +1483,7 @@ function CompatibilityPicker({ run, close }: { run: Run; close: () => void }) {
       {!scanning && !scanError && devices.length === 0 && !manual && <small role="status">未识别到可选设备，可选「列表中没有我的设备」补录。</small>}
       {manual && <small role="status">手动补录不关联接口。若列表中有对应的通用设备，请选中它。</small>}
       {(manual || (selected && !selected.model)) && <label style={fieldStyle}>填写设备型号
-        <input maxLength={80} autoComplete="off" style={inputStyle} required value={model} disabled={working}
+        <input ref={manualModel} maxLength={80} autoComplete="off" style={inputStyle} required value={model} disabled={working}
           onChange={event => setModel(event.target.value)} placeholder="例如 V98 Pro V3" />
       </label>}
       {!selected?.firmware && (selected || manual) && <div style={fieldStyle}>

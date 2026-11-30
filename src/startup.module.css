@@ -2,7 +2,7 @@
   min-height: 100vh;
   display: grid;
   grid-template-rows: auto 1fr;
-  background: radial-gradient(ellipse at 50% 57%, #242a36, #171b22 62%, #15181e);
+  background: radial-gradient(ellipse at 50% 57%, var(--stage-focus, var(--palette-light)), var(--window) 62%);
 }
 .brand {
   min-height: max(52px, env(titlebar-area-height, 48px));
@@ -25,7 +25,7 @@
   width: 64px;
   height: 2px;
   border-radius: 5px;
-  background: #8699b82a;
+  background: var(--track-dormant);
   overflow: hidden;
 }
 .waiting i::before {
@@ -33,7 +33,7 @@
   display: block;
   width: 36%;
   height: 100%;
-  background: #bccae0aa;
+  background: var(--blue);
   animation: waiting 1.35s ease-in-out infinite;
 }
 @keyframes waiting { from { transform: translateX(-100%); } to { transform: translateX(280%); } }

@@ -1,7 +1,7 @@
 import * as Dialog from '@radix-ui/react-dialog';
 import * as Select from '@radix-ui/react-select';
 import * as Switch from '@radix-ui/react-switch';
-import { Battery, BatteryCharging, BatteryLow, Bluetooth, Cable, Check, ChevronDown, ChevronUp, CircleHelp, Wifi, X } from 'lucide-react';
+import { Battery, BatteryCharging, BatteryLow, Bluetooth, Cable, ChevronDown, ChevronUp, CircleHelp, Wifi, X } from 'lucide-react';
 import { lazy, Suspense, useId, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { HelpTip } from './help-tip';
 import { ChartLoadingFrame } from './chart-loading';
@@ -134,11 +134,10 @@ export function SelectControl({ label, value, choices, onChange, disabled }: {
     <Select.Portal><Select.Content className={s.popover + ' ' + s.selectPopover} position="popper" align={choices.some(choice => choice.detail) ? "end" : "start"} sideOffset={5} collisionPadding={8}>
       <Select.ScrollUpButton className={s.selectScroll}><ChevronUp size={15} aria-hidden="true" /></Select.ScrollUpButton>
       <Select.Viewport className={s.selectViewport}>{choices.map(choice => <Select.Item key={choice.value} value={choice.value}
-        disabled={choice.disabled} className={s.option} data-with-detail={!!choice.detail || undefined}
+        disabled={choice.disabled} className={s.option} data-list-selection-item="" data-with-detail={!!choice.detail || undefined}
         aria-describedby={choice.detail ? details + '-' + choice.value : undefined}>
         <Select.ItemText>{choice.label}</Select.ItemText>
         {choice.detail && <span className={s.optionDetail} id={details + '-' + choice.value}>{choice.detail}</span>}
-        <Select.ItemIndicator><Check size={15} aria-hidden="true" /></Select.ItemIndicator>
       </Select.Item>)}</Select.Viewport>
       <Select.ScrollDownButton className={s.selectScroll}><ChevronDown size={15} aria-hidden="true" /></Select.ScrollDownButton>
     </Select.Content></Select.Portal>

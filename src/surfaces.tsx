@@ -24,7 +24,7 @@ function TrayDevice({ device, state, kind }: { device: Device; state: Snapshot; 
     aria-label={[device.name, description, updated, (full ? '' : '电量') + display].filter(Boolean).join('，')}
     onClick={() => { void api.command({ type: 'open', id: device.id }); }}>
     <div className={tray.art}><Art device={device} /></div>
-    <span className={tray.copy}><b>{device.name}</b><small>{description}</small>{updated && <small>{updated}</small>}</span>
+    <span className={tray.copy}><b>{device.name}</b><small className={tray.deviceStatus}>{description}</small>{updated && <small>{updated}</small>}</span>
     <span className={tray.reading}><strong>{display}</strong>
       {reading && !full && <BatteryTrack className={tray.track} reading={reading} />}
     </span>
@@ -74,6 +74,7 @@ export function QuickPanel({ state }: { state: Snapshot }) {
     return () => window.removeEventListener('keydown', listener);
   }, []);
   return <main className={tray.panel} data-pinned={pinned} data-inventory={inventory} aria-label="托盘面板">
+    <div data-wall-layer="tray" aria-hidden="true" />
     <header className={tray.header}><Brand />{pinned && <Grip size={14} className={tray.grip} aria-hidden="true" />}
       <div className={tray.tools}>
         <button type="button" className={tray.icon} aria-label={muteLabel} title={muteLabel} aria-pressed={mute}
@@ -85,7 +86,7 @@ export function QuickPanel({ state }: { state: Snapshot }) {
         <button type="button" className={tray.icon} aria-label="关闭托盘面板" title="关闭托盘面板" onClick={close}><X size={16} /></button>
       </div>
     </header>
-    <div className={tray.intro}><div><h1>设备电量</h1>
+    <div className={tray.intro} data-wall-tray-intro=""><div><h1>设备电量</h1>
       <div className={tray.status} role="status">
         {updating ? <><i aria-hidden="true" />正在刷新</>
           : inventory === 'ready' ? <><span>{online.length} 台在线</span>{critical > 0 && <span data-alert="critical">· {critical} 台电量告急</span>}{low > 0 && <span data-alert="low">· {low} 台低电量</span>}</>
@@ -98,22 +99,22 @@ export function QuickPanel({ state }: { state: Snapshot }) {
     </div>
     <div className={tray.content}>
       {(refreshError || state.error) && <p className={tray.message} role="alert">{refreshError || state.error}</p>}
-      {inventory === 'cached' && <div className={tray.list} aria-label="待确认设备">
+      {inventory === 'cached' && <div className={tray.list} data-wall-tray-list="" aria-label="待确认设备">
         {state.devices.map(device => <TrayDevice key={device.id} device={device} state={state} kind="cached" />)}
       </div>}
       {inventory === 'ready' && <>
-        {ordered.length > 0 ? <div className={tray.list} aria-label="在线设备">
+        {ordered.length > 0 ? <div className={tray.list} data-wall-tray-list="" aria-label="在线设备">
           {ordered.map(device => <TrayDevice key={device.id} device={device} state={state} kind="live" />)}
         </div> : <p className={tray.message}>暂无已连接设备</p>}
-        {waiting.length > 0 && <><p className={tray.group}>等待新读数（{waiting.length}）</p><div className={tray.list}>
+        {waiting.length > 0 && <><p className={tray.group}>等待新读数（{waiting.length}）</p><div className={tray.list} data-wall-tray-list="">
           {waiting.map(device => <TrayDevice key={device.id} device={device} state={state} kind="cached" />)}
         </div></>}
         {offline.length > 0 && <>
-          <button type="button" className={tray.offline} aria-expanded={expanded} aria-controls="tray-offline-devices"
+          <button type="button" className={tray.offline} data-wall-tray-offline="" aria-expanded={expanded} aria-controls="tray-offline-devices"
             onClick={() => setExpanded(value => !value)}>
             未连接设备（{offline.length}）<ChevronDown size={14} aria-hidden="true" />
           </button>
-          <div className={tray.list} id="tray-offline-devices" hidden={!expanded}>
+          <div className={tray.list} data-wall-tray-list="" id="tray-offline-devices" hidden={!expanded}>
             {expanded && offline.map(device => <TrayDevice key={device.id} device={device} state={state} kind="offline" />)}
           </div>
         </>}

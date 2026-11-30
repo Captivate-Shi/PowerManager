@@ -15,6 +15,7 @@ window.powerManager = {
     return value;
   }),
   toast: () => invoke('toast'),
+  claimMainIntro: () => invoke('claim-main-intro'),
   mainView: () => invoke('view').then(value => value ?? undefined),
   rememberMainView: view => invoke('remember', view),
   command: command => invoke('command', command).catch(error => ({ ok: false, error: String(error) })),

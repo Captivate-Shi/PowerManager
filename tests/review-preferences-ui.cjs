@@ -94,7 +94,8 @@ async function main() {
         await expect(find.getByRole('alert')).toContainText('暂时无法添加设备');
         await paused(1000);
         await button(find,'重试添加').click();
-        await expect(find.getByText(/已监测/)).toBeVisible();
+        await expect(find.getByText(/等待首次采集/)).toBeVisible();
+        await expect(button(find,'重试添加')).toHaveCount(0);
         await page.keyboard.press('Escape');
         await caption('提醒：弹窗可以自动关闭，也可以一直显示');
         await navigate('提醒');

@@ -28,26 +28,27 @@ const button = (scope,name) => scope.getByRole('button',{name,exact:true});
     await p.keyboard.press('Escape');
     await expect(dual).toBeFocused();
     const row=dual.locator('..');
-    const highlight=row.locator('[data-liquid-selection="row"]');
+    const highlight=row.locator('[data-list-selection-mark]');
     const chevron=button(row,'查看详情 · DualSense');
     await expect.poll(()=>highlight.evaluate(el=>el.getAnimations().filter(a=>a.playState==='running').length)).toBe(0);
     const boxes=await row.evaluate(el=>{
       const select=el.querySelector('button[aria-pressed]');
-      const lens=el.querySelector('[data-liquid-selection]');
+      const lens=el.querySelector('[data-list-selection-mark]');
       const chevron=el.querySelector('button[aria-label^="查看详情"]');
       const box=e=>e.getBoundingClientRect();
-      return {difference: Math.abs(box(lens).right-box(el).right),
-        includesChevron:box(lens).right>=box(chevron).right,
-        buttonOutline:getComputedStyle(select).outlineStyle, focusOutline:getComputedStyle(lens).outlineStyle,
+      return {leading: box(lens).left-box(el).left,
+        narrow:box(lens).width===2 && box(lens).right<box(chevron).left,
+        buttonOutline:getComputedStyle(select).outlineStyle, focusOutline:getComputedStyle(el).outlineStyle,
         focusVisible:select.matches(':focus-visible')};
     });
-    expect(boxes).toMatchObject({includesChevron:true,buttonOutline:'none',focusOutline:'solid',focusVisible:true});
-    expect(boxes.difference).toBeLessThanOrEqual(1.1);
+    expect(boxes).toMatchObject({narrow:true,buttonOutline:'none',focusOutline:'solid',focusVisible:true});
+    expect(boxes.leading).toBeGreaterThan(1);
+    expect(boxes.leading).toBeLessThan(7);
     if(viewport.width===1440){await p.mouse.move(1280,680);await p.waitForTimeout(440);await shot('01-总览列表-返回详情后整行选中');}
     await p.keyboard.press('Tab');
     await expect(chevron).toBeFocused();
     expect(await chevron.evaluate(el=>getComputedStyle(el).outlineStyle)).toBe('solid');
-    expect(await highlight.evaluate(el=>getComputedStyle(el).outlineStyle)).toBe('none');
+    expect(await row.evaluate(el=>getComputedStyle(el).outlineStyle)).toBe('none');
     const footer=p.locator('main > footer');
     const footerY=async()=>footer.evaluate(el=>el.getBoundingClientRect().bottom);
     const compare=await footerY();

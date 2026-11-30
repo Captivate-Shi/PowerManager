@@ -6,7 +6,7 @@
 .rail {
   position: absolute; pointer-events: none; inset-inline: 0; top: calc(var(--track-y) - 2.5px);
   height: 5px; border-radius: 5px;
-  background: linear-gradient(to right, var(--blue, #acc0d9) var(--fill-stop), var(--track-dormant) var(--fill-stop));
+  background: linear-gradient(to right, var(--blue) var(--fill-stop), var(--track-dormant) var(--fill-stop));
 }
 .control .geometry > input[type="range"] {
   appearance: none; display: block; position: absolute; inset: 0 auto auto calc(var(--thumb) / -2);
@@ -17,9 +17,9 @@
 .control input::-webkit-slider-runnable-track { height: 5px; border: none; background: transparent; }
 .control input::-webkit-slider-thumb {
   appearance: none; width: var(--thumb); height: 17px; border-radius: 12px; margin-top: -6px;
-  border: 1px solid var(--line-strong); background: var(--track-thumb); box-shadow: 0 1px 3px #0005;
+  border: 1px solid var(--line-strong); background: var(--track-thumb); box-shadow: 0 1px 3px var(--art-shadow, var(--ui-shadow));
 }
-.control input:focus-visible::-webkit-slider-thumb { outline: 2px solid var(--blue); outline-offset: 2px; }
+.control input:focus-visible::-webkit-slider-thumb { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .detents { position: absolute; pointer-events: none; inset: calc(var(--track-y) + 6px) 0 auto; height: 22px; }
 .detents button {
   pointer-events: auto; position: absolute; top: 0; left: var(--at); transform: translateX(-50%);
